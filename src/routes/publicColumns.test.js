@@ -106,7 +106,7 @@ describe.each([
   [
     'catalogue',
     () => mount(() => catalogueRoutes, '/api/catalogue'),
-    ['id', 'name', 'price', 'image', 'available', 'product_id', 'sale_price'],
+    ['id', 'name', 'price', 'image', 'images', 'available', 'product_id', 'sale_price'],
   ],
   [
     'page_content',

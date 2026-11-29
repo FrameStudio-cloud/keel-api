@@ -22,6 +22,10 @@ const PUBLIC_CATALOGUE_COLUMNS = [
   'price_label',
   'description',
   'image',
+  // The gallery. `images[1]` is the cover and the database keeps it equal to
+  // `image`, which stays here because a site that has not been updated still
+  // reads it and must keep working.
+  'images',
   'available',
   'featured',
   'variants',
