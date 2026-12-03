@@ -15,6 +15,7 @@ import { pageContentRoutes } from './routes/pageContent.js'
 import { pageViewsRoutes } from './routes/pageViews.js'
 import { eventsRoutes } from './routes/events.js'
 import { inquiriesRoutes } from './routes/inquiries.js'
+import { whoamiRoutes } from './routes/whoami.js'
 import { siteAuth } from './auth.js'
 
 const app = new Hono()
@@ -77,6 +78,7 @@ app.get('/', (c) =>
 app.use('/api/*', siteAuth())
 
 app.route('/api/shop', shopRoutes)
+app.route('/api/whoami', whoamiRoutes)
 app.route('/api/settings', settingsRoutes)
 app.route('/api/catalogue', catalogueRoutes)
 app.route('/api/services', servicesRoutes)

@@ -176,6 +176,84 @@ comment, not a guard. Run it after touching auth or a route's filters.
 
 ---
 
+## The 3 Dec 2026 pass — identity, and who owns a switch
+
+Two additions and one correction, all about a storefront's own settings. They are
+documented together because they share a failure mode: each one, done naively,
+produces a plausible-looking answer that is wrong.
+
+### `GET /api/whoami` — what is this key?
+
+`routes/whoami.js`, mounted at `/api/whoami`, needs `read`. It answers:
+
+```json
+{
+  "ok": true,
+  "shop": { "id": "…", "name": "Freshfold", "slug": "freshfold" },
+  "site": { "id": "…", "name": "freshfold.co.ke", "url": "https://…/", "verified_at": null },
+  "scopes": ["read", "analytics", "inquiry"],
+  "can_write": false
+}
+```
+
+It exists so two humans never guess: the dashboard's **Test** button, and a
+developer wiring a build. It returns the shop's name and slug because `/api/shop`
+already publishes them — **nothing else about the tenant**, and no id beyond the
+one the token resolved to.
+
+The failure directions are the design:
+
+| Case | Answer | Why not the obvious one |
+|---|---|---|
+| shop row missing | `404` "no longer exists" | the credential is broken; `shop: null` would be a 200 that lies |
+| shop read fails | `500` | "missing" and "unreadable" need different fixes |
+| **site** read fails | `500` | returning `site: null` would render a per-storefront key as an *unscoped* key — the opposite of the truth, and attribution would silently stop |
+
+### `page_tracking` is enforced here now
+
+`src/features.js`. The switch is `store_settings.feature_toggles.page_tracking`,
+the same object `/api/settings` publishes and the dashboard writes. Until this
+pass it was **a promise to the browser**: the site chose whether to report, and a
+site that ignored it still recorded views.
+
+- **Which events**: `page_view`, `product_viewed`, `add_to_cart`, `feature_used`
+  (`TRACKED_EVENTS`), on **both** `/api/events` and the legacy `/api/page-views`.
+- **Health and errors are exempt.** A shop turning off analytics has not asked to
+  stop hearing that its site is down.
+- ⚠️ **Absent is ON.** A shop that never opened the switch has no key at all;
+  treating that as off would zero every existing site's analytics on deploy. Only
+  an explicit `false` disables.
+- ⚠️ **A failed read keeps tracking ON and logs.** This is the owner's preference
+  about their own data, not a visitor consent gate — a database blip must not
+  silently zero every shop's traffic.
+- **A batch refused only by the switch is `200 {ok:true, accepted:0, skipped}`**,
+  not a `400`. The site did what it was built to do; there is nothing to record,
+  and a 400 would fill a developer's console for a setting the owner chose.
+- The read is cached **60s per shop**, because `/api/page-views` is the
+  highest-volume write on the service and one round trip per view would double its
+  reads to record one number. In-memory, therefore per replica.
+
+### The secret key's extra authority
+
+Not in this repo, but it decides what a route may assume: `resolve_site_token`
+now returns the **publishable key without `order`** and the **secret key with
+`order`**. Before this, both keys carried the same scope list and routing reads
+scopes — so the "secret" had no authority the browser key lacked, and a lower rate
+limit. `can_write` on the context is still populated for compatibility; **keep
+reading `scopes`**, which is the thing the database actually varies.
+
+### Tests
+
+| File | Cases | What it guards |
+|---|---|---|
+| `src/routes/whoami.test.js` | 6 | shop/site/scopes, shop-level key, both read failures |
+| `src/features.test.js` | 7 | the pure switch, absent-is-on, cache, fail-open |
+| `src/routes/events.tracking.test.js` | 7 | analytics dropped, health/error kept, 200-skip |
+| `src/routes/pageViews.tracking.test.js` | 2 | the legacy route obeys the same switch |
+
+Guards were proved by mutating the event gate (`if (false && …)`) and watching
+two tracking cases fail. Full suite at the time: **203 tests / 16 files**.
+
 ## Other standing rules
 
 - **Never throw into the host app.** A storefront is a browser, not a server.

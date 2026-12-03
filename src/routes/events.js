@@ -3,8 +3,12 @@ import { z } from 'zod'
 import { supabase } from '../db.js'
 import { shopIdOf, siteIdOf } from '../auth.js'
 import { identityId } from '../identity.js'
+import { TRACKED_EVENTS, pageTrackingEnabled } from '../features.js'
 
 export const eventsRoutes = new Hono()
+
+/** The reason a gated event is refused, reused so the two branches cannot drift. */
+export const TRACKING_OFF = 'page tracking is off for this shop'
 
 /**
  * The closed event vocabulary. Enforced here for a useful 400 message, and
@@ -202,6 +206,15 @@ eventsRoutes.post('/', async (c) => {
     return siteIdPromise;
   }
 
+  // The owner's own page-tracking switch, read at most once per request and not
+  // at all for a batch of health events. Health and error telemetry is exempt:
+  // turning off analytics is not a request to stop hearing that the site is down.
+  let trackingPromise = null
+  const trackingAllowed = () => {
+    trackingPromise ??= pageTrackingEnabled(shopId);
+    return trackingPromise;
+  }
+
   let body
   try {
     body = await c.req.json()
@@ -223,6 +236,14 @@ eventsRoutes.post('/', async (c) => {
       continue
     }
     const { name, properties, path, occurred_at: at, visitor_id, session_id } = parsed.data
+
+    // The owner's page-tracking switch, enforced where the row is written. A
+    // storefront that ignores the switch used to record views anyway; the switch
+    // is now a fact about the database rather than a promise to the browser.
+    if (TRACKED_EVENTS.includes(name) && !(await trackingAllowed())) {
+      rejected.push({ name, reason: TRACKING_OFF })
+      continue
+    }
 
     // health events must name the resource they are about, otherwise the console
     // cannot tell which part of the site is broken — and they must name one the
@@ -260,6 +281,15 @@ eventsRoutes.post('/', async (c) => {
   }
 
   if (!rows.length) {
+    // A batch refused ONLY by the owner's switch is not a caller error. The site
+    // did exactly what it was built to do; there is simply nothing to record. A
+    // 400 here would fill a developer's console with errors for a setting the
+    // owner chose, and look like the site was broken.
+    const onlyTracking =
+      rejected.length > 0 && rejected.every((r) => r.reason === TRACKING_OFF)
+    if (onlyTracking) {
+      return c.json({ ok: true, accepted: 0, skipped: TRACKING_OFF, rejected }, 200)
+    }
     return c.json({ error: 'No valid events', rejected }, 400)
   }
 

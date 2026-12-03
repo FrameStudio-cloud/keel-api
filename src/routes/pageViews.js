@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { supabase } from '../db.js'
 import { shopIdOf, siteIdOf } from '../auth.js'
 import { identityId } from '../identity.js'
+import { pageTrackingEnabled } from '../features.js'
 
 export const pageViewsRoutes = new Hono()
 
@@ -125,6 +126,13 @@ pageViewsRoutes.post('/', async (c) => {
 
   const { page, product_name, referrer, visitor_id, session_id } = parsed.data
   if (!page) return c.json({ error: 'page is required' }, 400)
+
+  // The owner's own switch. A site still on the legacy route must stop recording
+  // when the Website → Features toggle is off, or the switch only works for sites
+  // that moved to /api/events.
+  if (!(await pageTrackingEnabled(shopId))) {
+    return c.json({ ok: true, skipped: 'page tracking is off for this shop' }, 200)
+  }
 
   // Prefer the actual browser referrer header; fall back to what the client sent
   // (beacon requests can omit it, and it arrives as p_referrer in some paths).
