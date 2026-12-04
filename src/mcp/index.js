@@ -4,6 +4,7 @@ import { salesTools } from './tools/sales.js'
 import { financeTools } from './tools/finance.js'
 import { reportsTools } from './tools/reports.js'
 import { shopTools } from './tools/shop.js'
+import { postsTools } from './tools/posts.js'
 import { businessOverviewPrompt, inventoryHealthPrompt } from './prompts.js'
 
 export function createKeelMcpServer() {
@@ -13,7 +14,7 @@ export function createKeelMcpServer() {
     description: 'MCP server for Keel — interact with your shop data: products, sales, expenses, reports, and settings',
   })
 
-  for (const tool of [...productTools, ...salesTools, ...financeTools, ...reportsTools, ...shopTools]) {
+  for (const tool of [...productTools, ...salesTools, ...financeTools, ...reportsTools, ...shopTools, ...postsTools]) {
     if (tool.params && Object.keys(tool.params).length > 0) {
       server.tool(tool.name, tool.description, tool.params, tool.handler)
     } else {
