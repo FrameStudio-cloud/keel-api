@@ -57,6 +57,12 @@ describe('validateSchedule', () => {
     expect(validateSchedule({ ...base, platform: 'whatsapp', mediaUrls: [] })).toBeNull()
   })
 
+  it('does not require a caption on a Story', () => {
+    expect(
+      validateSchedule({ ...base, caption: '', mediaType: 'stories' })
+    ).toBeNull()
+  })
+
   it('refuses an unknown platform', () => {
     expect(validateSchedule({ ...base, platform: 'myspace' })).toMatch(/platform/)
   })

@@ -52,11 +52,13 @@ export function normalizeMediaUrls(input) {
  * Instagram post without a photo is the silent no-show this project has already
  * fixed twice, so it is refused here with the same reason.
  */
-export function validateSchedule({ platform, caption, mediaUrls }) {
+export function validateSchedule({ platform, caption, mediaUrls, mediaType = 'image' }) {
   if (!POST_PLATFORMS.includes(platform)) {
     return 'platform must be instagram, tiktok or whatsapp'
   }
-  if (!String(caption ?? '').trim()) {
+  // A Story has no caption on Instagram, so it must not be required here.
+  const isStory = String(mediaType || '').toLowerCase() === 'stories'
+  if (!isStory && !String(caption ?? '').trim()) {
     return 'A scheduled post needs a caption'
   }
   if (platform === 'instagram' && !(mediaUrls || []).length) {
@@ -241,6 +243,7 @@ export const schedulePost = {
       platform: post.platform,
       caption: caption ?? post.caption,
       mediaUrls: mediaUrl ? [mediaUrl] : [],
+      mediaType: post.media_type,
     })
     if (problem) return fail(problem)
 
