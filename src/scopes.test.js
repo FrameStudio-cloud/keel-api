@@ -58,8 +58,8 @@ async function run(c) {
 }
 
 /** A token row as the database now returns it. */
-function token({ scopes, canWrite = true, withScopes = true }) {
-  const row = { shop_id: SHOP, site_id: SITE, can_write: canWrite }
+function token({ scopes, canWrite = true, withScopes = true, siteId = SITE }) {
+  const row = { shop_id: SHOP, site_id: siteId, can_write: canWrite }
   if (withScopes) row.scopes = scopes
   resolveSiteToken.mockResolvedValue({ data: row, error: null })
 }
@@ -150,5 +150,56 @@ describe('the gate applies the scope', () => {
     const read = await run(ctx({ method: 'GET', path: '/api/shop' }))
     expect(read.reachedNext).toBe(true)
     expect(read.scopes).toEqual(['read'])
+  })
+})
+
+/**
+ * A GRANT TOKEN IS A DIFFERENT SHAPE, AND NOTHING TESTED IT.
+ *
+ * `create_app_grant` mints a `site_tokens` row with `site_id = null` and no
+ * `write_token` — a scoped read credential for one shop, issued to an app rather
+ * than to a storefront. The live probe that proved it works was a one-off, and a
+ * one-off is not a guard: this file only ever built tokens with a site.
+ *
+ * ⚠️ What is at stake is the whole promise. A grant token that could reach a write
+ * outside its scopes would be a credential that looks limited and is not.
+ */
+describe('a grant token (no site, no secret)', () => {
+  const grant = (scopes) => token({ scopes, canWrite: false, siteId: null })
+
+  it('is accepted on a read it was granted', async () => {
+    grant(['read'])
+    const { reachedNext, scopes } = await run(ctx({ method: 'GET', path: '/api/catalogue' }))
+    expect(reachedNext).toBe(true)
+    expect(scopes).toEqual(['read'])
+  })
+
+  it('is refused on a write it was not granted', async () => {
+    grant(['read'])
+    const { response, reachedNext } = await run(ctx({ method: 'POST', path: '/api/events' }))
+
+    expect(reachedNext).toBe(false)
+    expect(response.status).toBe(403)
+    // The refusal names the missing scope, so the developer knows what to ask for.
+    expect(response.body.error).toMatch(/analytics/)
+  })
+
+  it('cannot reach orders, which no grant is ever given', async () => {
+    grant(['read', 'analytics', 'inquiry'])
+    const { response, reachedNext } = await run(ctx({ method: 'POST', path: '/api/orders' }))
+
+    expect(reachedNext).toBe(false)
+    expect(response.status).toBe(403)
+    expect(response.body.error).toMatch(/order/)
+  })
+
+  // The null site is what makes it a grant rather than a storefront key, and it is
+  // what keeps it out of `my_sites()`. A route that assumed `site.name` exists
+  // would 500 here rather than leak — `/api/whoami` is the one that reads it.
+  it('carries no site', async () => {
+    grant(['read'])
+    const c = ctx({ method: 'GET', path: '/api/shop' })
+    await run(c)
+    expect(c.get('siteId')).toBeNull()
   })
 })
