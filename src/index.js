@@ -7,6 +7,7 @@ import { settingsRoutes } from './routes/settings.js'
 import { catalogueRoutes } from './routes/catalogue.js'
 import { servicesRoutes } from './routes/services.js'
 import { bannersRoutes } from './routes/banners.js'
+import { webChatRoutes } from './routes/webChat.js'
 import { chatRoutes } from './routes/chat.js'
 import { contentRoutes } from './routes/content.js'
 import { productRoutes } from './routes/products.js'
@@ -83,6 +84,7 @@ app.route('/api/settings', settingsRoutes)
 app.route('/api/catalogue', catalogueRoutes)
 app.route('/api/services', servicesRoutes)
 app.route('/api/banners', bannersRoutes)
+app.route('/api/chat/widget', webChatRoutes)
 app.route('/api/chat', chatRoutes)
 app.route('/api/content', contentRoutes)
 app.route('/api/products', productRoutes)

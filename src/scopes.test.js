@@ -75,6 +75,7 @@ describe('which scope a request needs', () => {
     ['OPTIONS', '/api/shop', 'read'],
     ['POST', '/api/events', 'analytics'],
     ['POST', '/api/page-views', 'analytics'],
+    ['POST', '/api/chat/widget/messages', 'chat'],
     ['POST', '/api/chat/callbacks', 'inquiry'],
     ['POST', '/api/chat/stock-alerts', 'inquiry'],
     ['POST', '/api/chat/answer', 'inquiry'],

@@ -54,6 +54,10 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const SCOPE_RULES = [
   [/^\/api\/events(\/|$)/, 'analytics'],
   [/^\/api\/page-views(\/|$)/, 'analytics'],
+  // The public website chat widget. Its own scope: a visitor-driven widget must
+  // not widen the customer-input scope a site key already holds (see the
+  // assistant note below).
+  [/^\/api\/chat\/widget(\/|$)/, 'chat'],
   [/^\/api\/chat\/callbacks(\/|$)/, 'inquiry'],
   [/^\/api\/chat\/stock-alerts(\/|$)/, 'inquiry'],
   // The assistant is a customer conversation answered on the shop's behalf, so it
